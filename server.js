@@ -218,6 +218,26 @@ app.get("/track/:id", async (req, res) => {
     res.json(data);
 });
 
+app.post("/help", async (req, res) => {
+
+    const { name, email, message } = req.body;
+
+    if (!name || !email || !message) {
+        return res.json({ error: "All fields required" });
+    }
+
+    const { error } = await supabase
+        .from("help_requests")
+        .insert([{ name, email, message }]);
+
+    if (error) {
+        console.error(error);
+        return res.json({ error: "Failed to submit" });
+    }
+
+    res.json({ success: true });
+});
+
 /* START */
 const PORT = process.env.PORT || 3000;
 
