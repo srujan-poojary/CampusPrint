@@ -231,7 +231,7 @@ function createCard(order) {
     const actions = card.querySelector(".order-actions");
 
     const view = document.createElement("a");
-    view.href = "/uploads/" + order.file;
+    view.href = order.file;
     view.target = "_blank";
     view.className = "download-btn";
     view.innerText = "Download";
