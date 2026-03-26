@@ -23,7 +23,7 @@ const storage = multer.diskStorage({
     filename: (_, file, cb) => cb(null, Date.now() + "-" + file.originalname)
 });
 
-const upload = multer({ storage });
+const upload = multer({ storage: multer.memoryStorage() });
 
 /* HELPERS */
 
@@ -68,6 +68,25 @@ app.post("/place-order", upload.single("file"), async (req, res) => {
             return res.json({ error: "You already have a pending order" });
         }
 
+        let fileUrl = "";
+
+        if (req.file) {
+            const fileName = `${Date.now()}-${req.file.originalname}`;
+
+            const { error: uploadError } = await supabase.storage
+                .from("files")
+                .upload(fileName, req.file.buffer, {
+                    contentType: req.file.mimetype
+                });
+
+            if (uploadError) {
+                console.error(uploadError);
+                return res.json({ error: "File upload failed" });
+            }
+
+            fileUrl = `${process.env.SUPABASE_URL}/storage/v1/object/public/files/${fileName}`;
+        }
+
         const order = {
             orderId: generateOrderId(),
             name,
@@ -77,7 +96,7 @@ app.post("/place-order", upload.single("file"), async (req, res) => {
             color,
             payment,
             price: calculatePrice(color, +copies),
-            file: req.file ? req.file.filename : "",
+            file: fileUrl,
             status: "Pending",
             time: new Date().toLocaleTimeString(),
             date: new Date().toISOString().split("T")[0]
@@ -85,13 +104,11 @@ app.post("/place-order", upload.single("file"), async (req, res) => {
 
         await supabase.from("orders").insert([order]);
 
-        // fetch orders safely
         const { data: allOrders } = await supabase.from("orders").select("*");
 
         if (allOrders && Array.isArray(allOrders)) {
             updateQueue(allOrders);
 
-            // update only once per order
             await Promise.all(
                 allOrders.map(o =>
                     supabase
@@ -117,7 +134,7 @@ app.post("/place-order", upload.single("file"), async (req, res) => {
         console.error(err);
         res.status(500).json({ error: err.message });
     }
-});
+});;
 
 app.get("/orders", async (req, res) => {
     const { data } = await supabase.from("orders").select("*");
